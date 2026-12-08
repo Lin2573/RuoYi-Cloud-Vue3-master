@@ -1,0 +1,70 @@
+// 酒店系统角色配色（黄白 / 蓝白 / 绿白）
+// 主题 key 由 utils/hotelTheme.js 写入 <html data-hotel-theme="...">
+
+html[data-hotel-theme] {
+  --el-border-radius-base: 8px;
+  --el-table-header-bg-color: var(--hotel-accent, #f5f7fa);
+  --el-menu-bg-color: var(--hotel-sidebar-bg, #ffffff);
+  --el-menu-hover-bg-color: var(--hotel-accent, #f5f7fa);
+
+  body,
+  .app-main {
+    background-color: var(--hotel-bg, #f5f7fa);
+  }
+
+  .navbar {
+    background-color: var(--hotel-nav-bg, #ffffff) !important;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.04);
+  }
+
+  .el-card {
+    border-radius: 10px;
+    border-color: rgba(0, 0, 0, 0.05);
+  }
+
+  .el-dialog {
+    border-radius: 12px;
+  }
+
+  .el-table th.el-table__cell {
+    font-weight: 600;
+  }
+
+  .sidebar-container {
+    background-color: var(--hotel-sidebar-bg, #ffffff) !important;
+  }
+
+  .sidebar-container .el-menu,
+  .sidebar-container .scrollbar-wrapper {
+    background-color: var(--hotel-sidebar-bg, #ffffff) !important;
+  }
+
+  .sidebar-logo-container {
+    background-color: var(--hotel-logo-bg, #f7f8fa) !important;
+  }
+
+  .sidebar-logo-container .sidebar-title {
+    color: var(--el-color-primary) !important;
+  }
+}
+
+html[data-hotel-theme] .el-menu-item.is-active {
+  background-color: var(--hotel-accent) !important;
+}
+
+// 兼容暗黑模式：避免浅色底与暗色组件混搭
+html.dark[data-hotel-theme] {
+  --hotel-bg: #14161a;
+  --hotel-nav-bg: #1b1e24;
+  --hotel-sidebar-bg: #1b1e24;
+  --hotel-logo-bg: #1b1e24;
+  --hotel-accent: rgba(255, 255, 255, 0.08);
+
+  .navbar {
+    border-bottom-color: rgba(255, 255, 255, 0.06);
+  }
+
+  .sidebar-logo-container .sidebar-title {
+    color: #e5eaf3 !important;
+  }
+}
