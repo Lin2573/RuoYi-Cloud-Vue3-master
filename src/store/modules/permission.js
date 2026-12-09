@@ -113,6 +113,12 @@ export function filterDynamicRoutes(routes) {
   return res
 }
 
+// 新增页面（新目录）在开发服务器已启动时可能不会被 import.meta.glob 及时收录，
+// 这里为酒店模块的独立页面提供显式兜底，避免路由组件为空导致页面白屏。
+const EXTRA_VIEWS = {
+  'hotel/reviews/index': () => import('@/views/hotel/reviews/index.vue')
+}
+
 export const loadView = (view) => {
   let res
   for (const path in modules) {
@@ -120,6 +126,13 @@ export const loadView = (view) => {
     if (dir === view) {
       res = () => modules[path]()
     }
+  }
+  if (!res && EXTRA_VIEWS[view]) {
+    res = EXTRA_VIEWS[view]
+  }
+  if (!res) {
+    console.warn('[路由] 页面组件未找到：views/' + view + '.vue，请重启前端开发服务或刷新页面')
+    res = () => import('@/views/error/404')
   }
   return res
 }

@@ -8,6 +8,7 @@
         <div class="hero-actions">
           <el-button type="primary" icon="Search" @click="go('/hotelService/booking')">查询房型 / 预订</el-button>
           <el-button icon="List" @click="go('/hotelService/myOrder')">我的订单</el-button>
+          <el-button icon="ChatDotRound" @click="go('/hotelService/reviews')">酒店评论区</el-button>
           <el-button icon="User" @click="go('/hotelService/profile')">个人中心</el-button>
         </div>
       </div>

@@ -18,6 +18,7 @@
         <span class="score-tip" v-if="summary.total > 0">
           <el-rate :model-value="Number(summary.avgScore) || 0" disabled allow-half size="small" />
           <span class="score-text">{{ summary.avgScore }} 分 · {{ summary.total }} 条住客评价</span>
+          <el-button link type="primary" size="small" @click="goReviews">查看评论区</el-button>
         </span>
       </div>
     </el-card>
@@ -172,6 +173,10 @@ function loadSummary() {
   reviewSummary().then(response => {
     summary.value = response.data || { avgScore: 0, total: 0 }
   }).catch(() => {})
+}
+
+function goReviews() {
+  router.push("/hotelService/reviews")
 }
 
 function handleDateChange() {

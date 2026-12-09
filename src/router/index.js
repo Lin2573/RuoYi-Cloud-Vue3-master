@@ -76,6 +76,20 @@ export const constantRoutes = [
     hidden: true,
     meta: { title: '锁定屏幕' }
   },
+  // 酒店评论区的兜底路由：即使菜单尚未下发/会话较旧，直接访问该地址也能正常渲染
+  {
+    path: '/hotelService/reviews',
+    component: Layout,
+    hidden: true,
+    children: [
+      {
+        path: '',
+        component: () => import('@/views/hotel/reviews/index'),
+        name: 'HotelReviews',
+        meta: { title: '酒店评论区', icon: 'message' }
+      }
+    ]
+  },
   {
     path: '/user',
     component: Layout,

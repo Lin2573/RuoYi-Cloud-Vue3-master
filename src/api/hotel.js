@@ -1,3 +1,4 @@
+// 酒店业务接口（v2：新增续住/退房、评价与评论区）
 import request from '@/utils/request'
 
 // ==================== 房型 ====================
@@ -47,6 +48,10 @@ export function roomStatusBoard() {
 // 某房型空闲房间
 export function availableRooms(typeId) {
   return request({ url: '/system/hotel/room/available/' + typeId, method: 'get' })
+}
+// 按入住/离店日期查询各房型可售间数与价格（住客与前台共用）
+export function roomTypeAvailability(query) {
+  return request({ url: '/system/hotel/roomType/availability', method: 'get', params: query })
 }
 
 // ==================== 房价 ====================
@@ -148,6 +153,10 @@ export function extendStay(data) {
 export function checkout(data) {
   return request({ url: '/system/hotel/checkin/checkout', method: 'put', data: data })
 }
+// 入住预检：只读校验订单能否办理入住，并返回可分配房间
+export function checkinPrecheck(orderId) {
+  return request({ url: '/system/hotel/checkin/precheck/' + orderId, method: 'get' })
+}
 
 // ==================== 支付 ====================
 export function createPay(orderNo) {
@@ -187,6 +196,9 @@ export function reviewSummary() {
 export function listReview(query) {
   return request({ url: '/system/hotel/review/list', method: 'get', params: query })
 }
+export function publicReviews(query) {
+  return request({ url: '/system/hotel/review/public', method: 'get', params: query })
+}
 export function myReviews() {
   return request({ url: '/system/hotel/review/my', method: 'get' })
 }
@@ -209,4 +221,52 @@ export function confirmExtendPay(payNo) {
 }
 export function myStayRequests() {
   return request({ url: '/system/hotel/stayRequest/my', method: 'get' })
+}
+// 前台/管理员：续住与退房申请列表
+export function listStayRequest(query) {
+  return request({ url: '/system/hotel/stayRequest/list', method: 'get', params: query })
+}
+
+// ==================== 政策问答（智能助手知识库） ====================
+// 住客端：上架问答列表
+export function listFaq(query) {
+  return request({ url: '/system/hotel/faq/list', method: 'get', params: query })
+}
+// 住客端 / 助手：关键词检索
+export function searchFaq(keyword) {
+  return request({ url: '/system/hotel/faq/search', method: 'get', params: { keyword: keyword } })
+}
+// 管理端：全部问答（含下架）
+export function manageFaqList(query) {
+  return request({ url: '/system/hotel/faq/manage/list', method: 'get', params: query })
+}
+export function getFaq(faqId) {
+  return request({ url: '/system/hotel/faq/' + faqId, method: 'get' })
+}
+export function addFaq(data) {
+  return request({ url: '/system/hotel/faq', method: 'post', data: data })
+}
+export function updateFaq(data) {
+  return request({ url: '/system/hotel/faq', method: 'put', data: data })
+}
+export function delFaq(faqIds) {
+  return request({ url: '/system/hotel/faq/' + faqIds, method: 'delete' })
+}
+
+// ==================== 智能助手（住客 / 前台 / 管理员共用） ====================
+// 后端按登录角色决定提示词与可用工具，前端不需要传角色
+export function assistantChat(data) {
+  return request({ url: '/system/hotel/assistant/chat', method: 'post', data: data })
+}
+// 进入页面时的推荐提问（3 条）
+export function assistantSuggestions() {
+  return request({ url: '/system/hotel/assistant/suggestions', method: 'get' })
+}
+// 今日 token 用量（可选，用于观察成本）
+export function assistantUsage() {
+  return request({ url: '/system/hotel/assistant/usage', method: 'get' })
+}
+// 清空当前会话
+export function assistantReset(sessionId) {
+  return request({ url: '/system/hotel/assistant/reset', method: 'post', params: { sessionId: sessionId } })
 }
