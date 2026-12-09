@@ -28,7 +28,7 @@ function homePathByRoles(roles = []) {
     return '/hotel/roomStatus'
   }
   if (roles.includes('guest')) {
-    return '/hotelService/booking'
+    return '/index'
   }
   return '/'
 }
@@ -59,7 +59,7 @@ router.beforeEach(async (to, from) => {
         // 拉取user_info信息
         await useUserStore().getInfo()
         isRelogin.show = false
-        // 按角色切换配色（住客黄白 / 前台蓝白 / 管理员绿白）
+        // 按角色切换配色（住客墨绿 / 前台蓝白 / 管理员深蓝）
         applyThemeByRoles(useUserStore().roles)
         // 根据roles权限生成可访问的路由
         const accessRoutes = await usePermissionStore().generateRoutes()

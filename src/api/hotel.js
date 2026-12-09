@@ -1,5 +1,6 @@
 // 酒店业务接口（v2：新增续住/退房、评价与评论区）
 import request from '@/utils/request'
+import { getToken } from '@/utils/auth'
 
 // ==================== 房型 ====================
 export function listRoomType(query) {
@@ -173,6 +174,9 @@ export function payStatus(orderNo) {
 }
 
 // ==================== 报表 ====================
+export function reportDashboard(params) {
+  return request({ url: '/system/hotel/report/dashboard', method: 'get', params })
+}
 export function reportRevenue(query) {
   return request({ url: '/system/hotel/report/revenue', method: 'get', params: query })
 }
@@ -256,7 +260,38 @@ export function delFaq(faqIds) {
 // ==================== 智能助手（住客 / 前台 / 管理员共用） ====================
 // 后端按登录角色决定提示词与可用工具，前端不需要传角色
 export function assistantChat(data) {
-  return request({ url: '/system/hotel/assistant/chat', method: 'post', data: data })
+  return request({ url: '/system/hotel/assistant/chat', method: 'post', data, timeout: 90000 })
+}
+export async function streamAssistant(data, onToken, signal) {
+  const response = await fetch(import.meta.env.VITE_APP_BASE_API + '/system/hotel/assistant/stream', {
+    method: 'POST',
+    headers: { 'Content-Type':'application/json', Authorization:'Bearer ' + getToken() },
+    body: JSON.stringify(data),
+    signal
+  })
+  if (response.status === 404 || response.status === 405) return (await assistantChat(data)).data
+  if (!response.ok || !response.body) throw new Error('助手服务暂不可用')
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  try {
+    while (true) {
+      const {done,value} = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, {stream:true})
+      const lines = buffer.split('\n')
+      buffer = lines.pop()
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue
+        const event = JSON.parse(line.slice(5))
+        if (event.token) onToken(event.token)
+        if (event.reply) return event.reply
+      }
+    }
+    throw new Error('助手响应中断')
+  } finally {
+    reader.cancel().catch(() => {})
+  }
 }
 // 进入页面时的推荐提问（3 条）
 export function assistantSuggestions() {

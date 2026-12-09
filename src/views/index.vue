@@ -2,16 +2,7 @@
   <div class="app-container hotel-home">
     <!-- 住客首页 -->
     <template v-if="isGuest">
-      <div class="hero guest-hero">
-        <h2>欢迎入住，{{ nickName }}</h2>
-        <p>在这里可以查询房型房价、在线预订、支付订单，并查看自己的入住记录。</p>
-        <div class="hero-actions">
-          <el-button type="primary" icon="Search" @click="go('/hotelService/booking')">查询房型 / 预订</el-button>
-          <el-button icon="List" @click="go('/hotelService/myOrder')">我的订单</el-button>
-          <el-button icon="ChatDotRound" @click="go('/hotelService/reviews')">酒店评论区</el-button>
-          <el-button icon="User" @click="go('/hotelService/profile')">个人中心</el-button>
-        </div>
-      </div>
+      <GuestHome :name="nickName" />
       <el-row :gutter="12" class="stat-row">
         <el-col :xs="12" :sm="6"><el-card shadow="hover"><div class="stat"><div class="stat-label">待支付订单</div><div class="stat-value">{{ guestStat.unpaid }}</div></div></el-card></el-col>
         <el-col :xs="12" :sm="6"><el-card shadow="hover"><div class="stat"><div class="stat-label">待入住订单</div><div class="stat-value">{{ guestStat.pending }}</div></div></el-card></el-col>
@@ -117,6 +108,7 @@
 </template>
 
 <script setup name="Index">
+import GuestHome from './hotel/booking/GuestHome.vue'
 import useUserStore from "@/store/modules/user"
 import { useRouter } from "vue-router"
 import { reportSummary, roomStatusBoard, listOrder, myOrders, myCheckins } from "@/api/hotel"
@@ -127,7 +119,7 @@ const { hotel_order_status } = useDict("hotel_order_status")
 
 const roles = computed(() => userStore.roles || [])
 const isAdmin = computed(() => roles.value.includes("admin") || roles.value.includes("hotel_admin"))
-const isGuest = computed(() => !isAdmin.value && roles.value.includes("guest"))
+const isGuest = computed(() => !isAdmin.value && !roles.value.includes("reception") && roles.value.includes("guest"))
 const isReception = computed(() => !isAdmin.value && roles.value.includes("reception"))
 const nickName = computed(() => userStore.nickName || userStore.name || "住客")
 const today = new Date().toLocaleDateString("zh-CN")
@@ -161,12 +153,9 @@ function loadReception() {
 }
 
 function loadGuest() {
-  myOrders({ pageNum: 1, pageSize: 5 }).then(res => {
-    const rows = res.rows || []
-    recentOrders.value = rows
-    guestStat.value.unpaid = rows.filter(o => o.orderStatus === "0").length
-    guestStat.value.pending = rows.filter(o => o.orderStatus === "1").length
-  }).catch(() => {})
+  myOrders({ pageNum: 1, pageSize: 5 }).then(res => { recentOrders.value = res.rows || [] })
+  myOrders({ pageNum: 1, pageSize: 1, orderStatus:'0' }).then(res => { guestStat.value.unpaid = res.total })
+  myOrders({ pageNum: 1, pageSize: 1, orderStatus:'1' }).then(res => { guestStat.value.pending = res.total })
   myCheckins().then(res => {
     const rows = res.data || []
     guestStat.value.inHouse = rows.filter(c => c.status === "0").length
@@ -186,7 +175,6 @@ if (isAdmin.value) {
 <style scoped>
 .hotel-home { background: transparent; }
 .hero { border-radius: 12px; padding: 26px 28px; color: #fff; margin-bottom: 18px; }
-.guest-hero { background: linear-gradient(120deg, #f3c46c, #e0a23a); }
 .front-hero { background: linear-gradient(120deg, #4fa8ff, #2f7be0); }
 .admin-hero { background: linear-gradient(120deg, #5bb86c, #2f8340); }
 .hero h2 { margin: 0 0 8px; font-size: 24px; }

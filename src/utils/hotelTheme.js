@@ -3,18 +3,18 @@ import { handleThemeStyle } from '@/utils/theme'
 
 /**
  * 酒店系统角色配色：
- * - guest     住客：柔和黄白
+ * - guest     住客：墨绿暖白
  * - reception 前台：蓝白
- * - admin     管理员：绿白
+ * - admin     管理员：深蓝
  */
 export const HOTEL_THEMES = {
   yellow: {
     key: 'yellow',
     label: '住客',
-    primary: '#D9A441',
-    bg: '#FFFCF5',
+    primary: '#155B4C',
+    bg: '#F8F7F2',
     navBg: '#FFFDF8',
-    accent: '#FFF6E3',
+    accent: '#E7F1ED',
     sidebarBg: '#FFFDF7',
     logoBg: '#FFF8E7'
   },
@@ -31,12 +31,12 @@ export const HOTEL_THEMES = {
   green: {
     key: 'green',
     label: '管理员',
-    primary: '#3E9B4F',
-    bg: '#F5FBF6',
+    primary: '#2857A2',
+    bg: '#F3F6FB',
     navBg: '#FFFFFF',
-    accent: '#EAF7EC',
+    accent: '#E7EFFB',
     sidebarBg: '#FFFFFF',
-    logoBg: '#F2FAF3'
+    logoBg: '#F2F6FC'
   }
 }
 

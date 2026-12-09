@@ -256,7 +256,10 @@ function handleOrderChange(orderId) {
   roomOptions.value = []
   if (order) {
     availableRooms(order.typeId).then(response => {
+      if (checkinForm.value.orderId !== orderId) return
       roomOptions.value = response.data || []
+      const preferred = roomOptions.value.find(room => String(room.roomId) === route.query.assign)
+      if (preferred) checkinForm.value.roomId = preferred.roomId
     })
   }
 }
@@ -350,5 +353,12 @@ function handleHistory(row) {
   })
 }
 
-getList()
+const route = useRoute()
+watch(() => route.fullPath, () => {
+  if (route.path !== '/hotel/checkin') return
+  queryParams.value.roomNo = route.query.roomNo || undefined
+  queryParams.value.status = route.query.status || undefined
+  handleQuery()
+  if (route.query.assign) handleCheckIn()
+}, { immediate: true })
 </script>

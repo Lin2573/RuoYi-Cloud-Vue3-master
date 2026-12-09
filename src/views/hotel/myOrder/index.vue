@@ -1,39 +1,39 @@
 <template>
   <div class="app-container">
-    <el-table v-loading="loading" :data="orderList">
-      <el-table-column label="订单号" align="center" prop="orderNo" width="170" show-overflow-tooltip />
-      <el-table-column label="房型" align="center" prop="typeName" />
-      <el-table-column label="入住/离店" align="center" width="210">
-        <template #default="scope">{{ scope.row.checkInDate }} ~ {{ scope.row.checkOutDate }}</template>
-      </el-table-column>
-      <el-table-column label="晚数" align="center" prop="nights" width="70" />
-      <el-table-column label="金额" align="center" prop="payAmount" width="100" />
-      <el-table-column label="支付状态" align="center" prop="payStatus" width="100">
-        <template #default="scope">
-          <dict-tag :options="hotel_pay_status" :value="scope.row.payStatus" />
-        </template>
-      </el-table-column>
-      <el-table-column label="订单状态" align="center" prop="orderStatus" width="100">
-        <template #default="scope">
-          <dict-tag :options="hotel_order_status" :value="scope.row.orderStatus" />
-        </template>
-      </el-table-column>
-      <el-table-column label="下单时间" align="center" prop="createTime" width="160">
-        <template #default="scope">{{ parseTime(scope.row.createTime) }}</template>
-      </el-table-column>
-      <el-table-column label="操作" width="230" align="center" class-name="small-padding fixed-width">
-        <template #default="scope">
-          <el-button v-if="scope.row.payStatus === '0' && scope.row.orderStatus === '0'" link type="primary" @click="handlePay(scope.row)">去支付</el-button>
-          <el-button v-if="['0', '1'].includes(scope.row.orderStatus)" link type="warning" @click="handleCancel(scope.row)">取消</el-button>
-          <el-button v-if="scope.row.orderStatus === '3'" link type="success" @click="goReview">去评价</el-button>
-          <el-button link type="info" @click="handleDetail(scope.row)">详情</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+    <header><h2>我的订单</h2><el-button icon="Refresh" @click="refresh">刷新</el-button></header>
+    <section v-loading="loading">
+      <article v-for="order in orderList" :key="order.orderId">
+        <header>
+          <div><small>{{ order.orderNo }}　·　{{ parseTime(order.createTime) }}</small><h3>{{ order.typeName }}　× {{ order.roomCount }} 间</h3></div>
+          <dict-tag :options="hotel_order_status" :value="order.orderStatus" />
+        </header>
+        <header><span>{{ order.checkInDate }} 至 {{ order.checkOutDate }}　·　{{ order.nights }} 晚</span>
+          <strong>¥ {{ order.payAmount }}</strong><dict-tag :options="hotel_pay_status" :value="order.payStatus" /></header>
+        <div v-if="+order.orderStatus < 4" class="progress">
+          <span v-for="(step,i) in ['提交订单','已支付 · 待入住','入住','退房']" :key="step" :class="{ done:i <= +order.orderStatus }">{{ step }}</span>
+        </div>
+        <p v-if="order.orderStatus === '0'">{{ countdown(order) }}</p>
+        <p v-if="order.orderStatus === '1' && order.checkInDate === now.toLocaleDateString('sv-SE')">今天入住，请携带有效证件前往前台。</p>
+        <p v-for="item in requests.filter(r => r.orderId === order.orderId)" :key="item.requestId">
+          {{ item.requestType === '1' ? '续住 ' + item.nights + ' 晚' : '退房申请' }} ·
+          {{ [item.requestType === '1' ? '待支付' : '待处理','已完成','已取消'][item.status] }}
+          <el-button v-if="item.requestType === '1' && item.status === '0'" link type="primary" @click="resume(item)">继续支付</el-button>
+        </p>
+        <footer>
+          <el-button link @click="handleDetail(order)">订单详情</el-button>
+          <el-button v-if="['0','1'].includes(order.orderStatus)" link type="warning" @click="handleCancel(order)">取消订单</el-button>
+          <el-button v-if="order.orderStatus === '0' && order.payStatus === '0'" type="primary" @click="handlePay(order)">去支付</el-button>
+          <el-button v-if="order.orderStatus === '2'" type="primary" @click="goReview">申请续住 / 退房</el-button>
+          <el-button v-if="order.orderStatus === '3'" plain type="primary" @click="goReview">去评价</el-button>
+          <el-button v-if="+order.orderStatus >= 3" type="primary" @click="router.push({path:'/hotelService/booking',query:{typeId:order.typeId,people:order.guestNum}})">再次预订</el-button>
+        </footer>
+      </article>
+      <el-empty v-if="!loading && !orderList.length" description="暂无订单" />
+    </section>
 
     <pagination v-show="total > 0" :total="total" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" @pagination="getList" />
 
-    <el-dialog title="支付订单" v-model="payOpen" width="480px" append-to-body>
+    <el-dialog title="支付订单" v-model="payOpen" width="min(480px, 96vw)" append-to-body>
       <div v-loading="paying">
         <el-descriptions :column="1" border size="small">
           <el-descriptions-item label="订单号">{{ payInfo.orderNo }}</el-descriptions-item>
@@ -57,7 +57,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog title="订单详情" v-model="detailOpen" width="600px" append-to-body>
+    <el-dialog title="订单详情" v-model="detailOpen" width="min(600px, 96vw)" append-to-body>
       <el-descriptions :column="2" border v-if="current">
         <el-descriptions-item label="订单号">{{ current.orderNo }}</el-descriptions-item>
         <el-descriptions-item label="房型">{{ current.typeName }}</el-descriptions-item>
@@ -85,6 +85,34 @@
 import { myOrders, myOrderDetail, createPay, mockPaySuccess, mockPayFail, cancelMyOrder } from "@/api/hotel"
 import { useRouter } from "vue-router"
 
+import { useNow } from '@vueuse/core'
+import { myStayRequests, payExtend, confirmExtendPay } from '@/api/hotel'
+const now = useNow({ interval:1000 })
+const requests = ref([])
+function countdown(order) {
+  const created = new Date(String(order.createTime).replace(' ', 'T')).getTime()
+  const seconds = Math.ceil((created + 1800000 - now.value.getTime()) / 1000)
+  if (!(seconds > 0)) return '支付时限已到，请刷新订单状态'
+  return '剩余支付时间 ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2,'0')
+}
+async function resume(item) {
+  await proxy.$modal.confirm('确认支付续住房费 ¥' + item.amount + '？')
+  const {data} = await payExtend(item.requestId)
+  if (data.mode === 'mock') {
+    await confirmExtendPay(data.payNo)
+    proxy.$modal.msgSuccess('续住成功')
+    refresh()
+  } else if (data.payUrl) {
+    window.open(data.payUrl,'_blank','noopener')
+  } else {
+    proxy.$modal.msgWarning('请到个人中心确认续住状态')
+  }
+}
+function refresh() {
+  getList()
+  myStayRequests().then(res => { requests.value = res.data || [] })
+}
+
 const { proxy } = getCurrentInstance()
 const router = useRouter()
 const { hotel_order_status, hotel_pay_status } = useDict("hotel_order_status", "hotel_pay_status")
@@ -105,6 +133,7 @@ function getList() {
   myOrders(queryParams).then(response => {
     orderList.value = response.rows
     total.value = response.total
+  }).finally(() => {
     loading.value = false
   })
 }
@@ -161,5 +190,21 @@ function goReview() {
   router.push("/hotelService/profile")
 }
 
-getList()
+onMounted(refresh)
+onActivated(() => { if (!loading.value) refresh() })
 </script>
+<style scoped>
+.app-container { max-width:1040px; margin:auto; color:#193e35 }
+header,footer,.progress { display:flex; gap:12px; align-items:center; flex-wrap:wrap }
+header > :first-child { margin-right:auto }
+article { padding:clamp(14px,3vw,28px); background:white; border:1px solid #e1e7e1; margin-bottom:16px; border-radius:16px }
+h3 { margin:10px 0 18px }
+small { color:#71847e; overflow-wrap:anywhere }
+strong { font-size:20px; color:#945f1e }
+.progress { margin-top:22px; font-size:13px; color:#8b9894; flex-wrap:nowrap }
+.progress span { flex:1; border-top:3px solid #e6ece8; padding-top:10px }
+.progress .done { border-color:#19755e; color:#135f4d }
+footer { justify-content:flex-end; margin-top:20px }
+footer .el-button { margin:0 }
+p { color:#985c18; font-size:14px }
+</style>

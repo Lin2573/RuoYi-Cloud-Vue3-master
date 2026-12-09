@@ -58,7 +58,6 @@
             </div>
             <div class="meta">
               {{ item.typeName || '酒店客房' }}
-              <span v-if="item.roomNo"> · 房间 {{ item.roomNo }}</span>
             </div>
             <div class="content">{{ item.content || '该住客只留下了评分，没有文字评论。' }}</div>
             <div v-if="item.replyContent" class="reply">

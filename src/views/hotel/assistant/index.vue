@@ -26,6 +26,17 @@
             <span v-if="m.pending" class="typing"><i></i><i></i><i></i></span>
             <template v-else>{{ m.content }}</template>
           </div>
+          <div v-for="room in m.rooms" :key="room.typeId" class="suggestion">
+            <b>{{ room.typeName }}　¥{{ room.total }}</b>
+            <p>{{ room.nights }} 晚 · {{ room.count }} 间 · 剩余 {{ room.available }} 间</p>
+            <el-button type="primary" size="small" @click="reserve(room)">查看价格并预订</el-button>
+          </div>
+          <div v-for="order in m.orders" :key="order.orderId" class="suggestion">
+            <b>{{ order.typeName }} · {{ ['待支付','待入住','在住','已退房','已取消','已超时'][order.orderStatus] }}</b>
+            <p>{{ order.checkInDate }} 至 {{ order.checkOutDate }}</p>
+            <el-button link type="primary" @click="router.push('/hotelService/myOrder')">查看我的订单</el-button>
+          </div>
+          <el-button v-if="m.stay" text type="primary" @click="router.push('/hotelService/profile')">查看入住记录与续住申请 →</el-button>
           <div v-if="!m.pending && m.source === 'rule'" class="msg-src">规则直答 · 未消耗 token</div>
           <div v-else-if="!m.pending && m.source === 'cache'" class="msg-src">缓存命中 · 未消耗 token</div>
         </div>
@@ -65,10 +76,17 @@
 </template>
 
 <script setup name="HotelAssistant">
-import { assistantChat, assistantSuggestions, assistantReset } from "@/api/hotel"
+import { streamAssistant, myOrders, assistantSuggestions, assistantReset } from "@/api/hotel"
 import useUserStore from "@/store/modules/user"
 
 const userStore = useUserStore()
+const router = useRouter()
+let controller
+onBeforeUnmount(() => controller?.abort())
+function reserve(room) {
+  const {start,end,people,typeId} = room
+  router.push({path:'/hotelService/booking',query:{start,end,people,typeId,confirm:'1'}})
+}
 
 const messages = ref([])
 const suggestions = ref([])
@@ -113,7 +131,7 @@ const roleMeta = computed(() => {
     tag: "住客",
     greeting: "你好，我是酒店智能助手",
     tip: "可以问我某天还有哪些房型、多少钱，或者我的订单进度。",
-    placeholder: "例如：11月20日住一晚还有哪些房型？"
+    placeholder: "例如：明天两人住两晚，预算 600 元，推荐什么房？"
   }
 })
 
@@ -146,12 +164,26 @@ async function send(text) {
   scrollToBottom()
 
   try {
-    const res = await assistantChat({ sessionId: sessionId.value, message: content })
-    const data = res.data || {}
+    controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 90000)
+    const data = await streamAssistant({sessionId:sessionId.value, message:content}, token => {
+      reply.pending = false
+      reply.content += token
+      scrollToBottom()
+    }, controller.signal).finally(() => clearTimeout(timer))
+    reply.rooms = data.rooms || []
+    reply.stay = roleKey.value === 'guest' && /续住|退房/.test(content)
     if (data.sessionId) sessionId.value = data.sessionId
     reply.pending = false
     reply.source = data.source || ""
     reply.content = data.answer || "我暂时没有查到相关信息，建议联系前台确认。"
+    if (roleKey.value === 'guest' && /我的订单|订单进度|我的预订/.test(content)) {
+      const result = await myOrders({pageNum:1,pageSize:3}).catch(() => null)
+      if (result) {
+        reply.orders = result.rows || []
+        if (data.source === 'fallback') reply.content = reply.orders.length ? '最近的订单如下。' : '暂无订单。'
+      }
+    }
   } catch (e) {
     reply.pending = false
     reply.error = true
@@ -185,6 +217,16 @@ function scrollToBottom() {
 </script>
 
 <style lang="scss" scoped>
+.suggestion {
+  width:min(320px, 96%);
+  background:#f3f8f5;
+  border:1px solid #d8e6de;
+  padding:14px;
+  color:#184c40;
+  margin-top:8px;
+  border-radius:12px;
+  font-size:14px;
+}
 .assistant-page {
   .chat-card {
     display: flex;
