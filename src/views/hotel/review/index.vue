@@ -20,6 +20,22 @@
       </el-col>
     </el-row>
 
+    <!-- AI 口碑速览：与住客端共用同一份缓存，出现新评价时自动更新，也可手动强制重算 -->
+    <el-card v-if="digest.summary" shadow="never" class="ai-digest-card">
+      <div class="ai-head">
+        <span class="ai-badge">AI</span>
+        <span class="ai-title">口碑速览</span>
+        <el-tag size="small" effect="plain">{{ digest.total }} 条评价 · 均分 {{ digest.avgScore }}</el-tag>
+        <span class="ai-time">{{ digest.updatedAt }} 更新</span>
+        <span v-if="digest.source === 'fallback'" class="ai-source">模型未启用，当前为规则摘要</span>
+        <div class="ai-actions">
+          <el-button link type="primary" size="small" icon="Refresh" :loading="digestLoading" @click="loadDigest(true)">重新生成</el-button>
+        </div>
+      </div>
+      <div class="ai-text">{{ digest.summary }}</div>
+      <div class="ai-note">自动生成，仅依据近期住客评价；有新评价入库时会自动刷新，手动重新生成会消耗一次模型调用。</div>
+    </el-card>
+
     <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch">
       <el-form-item label="房型" prop="typeId">
         <el-select v-model="queryParams.typeId" placeholder="全部房型" clearable style="width: 180px">
@@ -118,7 +134,7 @@
 </template>
 
 <script setup name="HotelReview">
-import { listReview, reviewSummary, listRoomType, replyReview } from "@/api/hotel"
+import { listReview, reviewSummary, listRoomType, replyReview, reviewDigest, refreshReviewDigest } from "@/api/hotel"
 
 const { proxy } = getCurrentInstance()
 const reviewList = ref([])
@@ -127,6 +143,8 @@ const loading = ref(true)
 const showSearch = ref(true)
 const total = ref(0)
 const summary = ref({ avgScore: 0, total: 0 })
+const digest = ref({ summary: "", total: 0, avgScore: "0.0", updatedAt: "", source: "" })
+const digestLoading = ref(false)
 
 const replyOpen = ref(false)
 const replyForm = ref({})
@@ -164,6 +182,23 @@ function loadSummary() {
 function loadTypes() {
   listRoomType({ pageNum: 1, pageSize: 100 }).then(response => {
     typeOptions.value = response.rows
+  })
+}
+
+// force=true 时跳过缓存，真实调用一次模型
+function loadDigest(force) {
+  if (typeof reviewDigest !== "function") {
+    return
+  }
+  digestLoading.value = true
+  const req = force && typeof refreshReviewDigest === "function" ? refreshReviewDigest() : reviewDigest()
+  req.then(response => {
+    const data = response.data || {}
+    if (data.summary) {
+      digest.value = data
+    }
+  }).catch(() => {}).finally(() => {
+    digestLoading.value = false
   })
 }
 
@@ -208,6 +243,7 @@ function submitReply() {
 
 loadSummary()
 loadTypes()
+loadDigest()
 getList()
 </script>
 
@@ -215,6 +251,58 @@ getList()
 .stat {
   text-align: center;
   padding: 4px 0;
+}
+
+.ai-digest-card {
+  margin-bottom: 16px;
+  border-radius: 10px;
+  background: linear-gradient(120deg, #f7f9fc 0%, #eef3fb 100%);
+  border: 1px solid #e3ebf7;
+}
+.ai-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ai-badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, #4f8dfd 0%, #7a5cf0 100%);
+}
+.ai-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #2b3a55;
+}
+.ai-time {
+  font-size: 12px;
+  color: #9aa7bd;
+}
+.ai-source {
+  font-size: 12px;
+  color: #e6a23c;
+}
+.ai-actions {
+  margin-left: auto;
+}
+.ai-text {
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 1.75;
+  color: #3c4a63;
+}
+.ai-note {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #a9b4c6;
 }
 .stat-label {
   color: #909399;

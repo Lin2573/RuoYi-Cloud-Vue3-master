@@ -1,5 +1,19 @@
 <template>
   <div class="app-container review-wall">
+    <!-- AI 口碑速览：由 AI 汇总近期住客评价，出现新评价时自动更新 -->
+    <div v-if="digest.summary" class="ai-digest">
+      <div class="ai-badge">AI</div>
+      <div class="ai-main">
+        <div class="ai-head">
+          <span class="ai-title">口碑速览</span>
+          <span class="ai-meta">{{ digest.total }} 条评价 · 均分 {{ digest.avgScore }}</span>
+          <span class="ai-time">{{ digest.updatedAt }} 更新</span>
+        </div>
+        <div class="ai-text">{{ digest.summary }}</div>
+        <div class="ai-note">由 AI 根据近期住客评价自动生成，仅供参考</div>
+      </div>
+    </div>
+
     <!-- 醒目的综合评分 -->
     <div class="score-banner">
       <div class="score-left">
@@ -62,12 +76,13 @@
 </template>
 
 <script setup name="HotelReviews">
-import { publicReviews, reviewSummary } from "@/api/hotel"
+import { publicReviews, reviewSummary, reviewDigest } from "@/api/hotel"
 
 const loading = ref(true)
 const reviewList = ref([])
 const total = ref(0)
 const summary = ref({ avgScore: 0, total: 0 })
+const digest = ref({ summary: "", total: 0, avgScore: "0.0", updatedAt: "" })
 const errorMsg = ref("")
 
 const queryParams = reactive({
@@ -102,18 +117,103 @@ function loadSummary() {
   }).catch(() => {})
 }
 
+// AI 口碑摘要：失败时整块隐藏，不影响评价列表
+function loadDigest() {
+  if (typeof reviewDigest !== "function") {
+    return
+  }
+  reviewDigest().then(response => {
+    const data = response.data || {}
+    if (data.summary) {
+      digest.value = data
+    }
+  }).catch(() => {})
+}
+
 function handleQuery() {
   queryParams.pageNum = 1
   getList()
 }
 
 loadSummary()
+loadDigest()
 getList()
 </script>
 
 <style scoped>
 .review-wall {
   background: transparent;
+}
+
+.ai-digest {
+  display: flex;
+  gap: 16px;
+  padding: 18px 22px;
+  margin-bottom: 16px;
+  border-radius: 14px;
+  background: linear-gradient(120deg, #f5f7fa 0%, #eef3fb 100%);
+  border: 1px solid #e3ebf7;
+  box-shadow: 0 6px 18px rgba(64, 110, 180, 0.06);
+}
+
+.ai-badge {
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: 1px;
+  background: linear-gradient(135deg, #4f8dfd 0%, #7a5cf0 100%);
+  box-shadow: 0 6px 14px rgba(79, 141, 253, 0.28);
+}
+
+.ai-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.ai-head .ai-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #2b3a55;
+}
+
+.ai-head .ai-meta {
+  font-size: 12px;
+  color: #4f8dfd;
+  background: #e8f0ff;
+  border-radius: 10px;
+  padding: 1px 8px;
+}
+
+.ai-head .ai-time {
+  font-size: 12px;
+  color: #9aa7bd;
+}
+
+.ai-text {
+  font-size: 14px;
+  line-height: 1.75;
+  color: #3c4a63;
+}
+
+.ai-note {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #a9b4c6;
 }
 
 .score-banner {

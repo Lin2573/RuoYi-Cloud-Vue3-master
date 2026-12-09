@@ -270,3 +270,13 @@ export function assistantUsage() {
 export function assistantReset(sessionId) {
   return request({ url: '/system/hotel/assistant/reset', method: 'post', params: { sessionId: sessionId } })
 }
+
+// ==================== 评论区 AI 口碑摘要 ====================
+// 住客与管理员共用，后端按“最新评价 ID + 评价总数”做缓存，有新评价才重新生成
+export function reviewDigest() {
+  return request({ url: '/system/hotel/review/digest', method: 'get' })
+}
+// 管理员：强制重新生成（会真实调用一次大模型）
+export function refreshReviewDigest() {
+  return request({ url: '/system/hotel/review/digest/refresh', method: 'get' })
+}
